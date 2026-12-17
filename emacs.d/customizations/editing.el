@@ -1,12 +1,29 @@
-;; editing.el --- Customizations relating to editing a buffer.
-;;;; Commentary:
-;; These are misc. changes to how Emacs behaves. Likely needs some TLC
+;;; editing.el --- Buffer editing, completion, and keybindings -*- lexical-binding: t; -*-
 
-;; Key binding to use "hippie expand" for text autocompletion
-;; http://www.emacswiki.org/emacs/HippieExpand
-(global-set-key (kbd "M-/") 'hippie-expand)
+;;; Commentary:
+;; In-buffer completion (Corfu + hippie-expand), backups, long-line handling,
+;; and personal editing keybindings.
 
-;; Lisp-friendly hippie expand
+;;; Code:
+
+;;;; In-buffer completion
+
+(use-package corfu
+  :custom
+  (corfu-auto t)
+  (corfu-auto-delay 0.2)
+  (corfu-auto-prefix 2)
+  (corfu-cycle t)
+  :init
+  (global-corfu-mode 1))
+
+;; Use TAB to indent first, then complete when already indented.
+(setq tab-always-indent 'complete
+      ;; Avoid ispell errors in text-mode completion popups.
+      text-mode-ispell-word-completion nil)
+
+;; Lisp-friendly hippie-expand on M-/.
+(global-set-key (kbd "M-/") #'hippie-expand)
 (setq hippie-expand-try-functions-list
       '(try-expand-dabbrev
         try-expand-dabbrev-all-buffers
@@ -14,120 +31,83 @@
         try-complete-lisp-symbol-partially
         try-complete-lisp-symbol))
 
-;; Highlights matching parenthesis
-(show-paren-mode 1)
+;;;; Search & scrolling
 
-;; Highlight current line
-(global-hl-line-mode 1)
+;; Swap isearch defaults so C-s/C-r use regexp search.
+(global-set-key (kbd "C-s") #'isearch-forward-regexp)
+(global-set-key (kbd "C-r") #'isearch-backward-regexp)
+(global-set-key (kbd "C-M-s") #'isearch-forward)
+(global-set-key (kbd "C-M-r") #'isearch-backward)
 
-;; Interactive search key bindings. By default, C-s runs
-;; isearch-forward, so this swaps the bindings.
-(global-set-key (kbd "C-s") 'isearch-forward-regexp)
-(global-set-key (kbd "C-r") 'isearch-backward-regexp)
-(global-set-key (kbd "C-M-s") 'isearch-forward)
-(global-set-key (kbd "C-M-r") 'isearch-backward)
+(setq scroll-step 1
+      hscroll-step 1
+      scroll-conservatively 50
+      sentence-end-double-space nil)
 
-;; Don't use hard tabs
-(setq-default indent-tabs-mode nil)
+;;;; Indentation & files
 
-;; When you visit a file, point goes to the last place where it
-;; was when you previously visited the same file.
-;; http://www.emacswiki.org/emacs/SavePlace
-(require 'saveplace)
-(setq-default save-place t)
-;; keep track of saved places in ~/.emacs.d/places
-(setq save-place-file (concat user-emacs-directory "places"))
+(setq-default indent-tabs-mode nil
+              tab-width 4
+              sh-basic-offset 2)
 
-;; Emacs can automatically create backup files. This tells Emacs to
-;; put all backups in ~/.emacs.d/backups. More info:
-;; http://www.gnu.org/software/emacs/manual/html_node/elisp/Backup-Files.html
-(setq backup-directory-alist `(("." . ,(concat user-emacs-directory
-                                               "backups"))))
-(setq auto-save-default nil)
+(electric-indent-mode -1)
 
+;; Remember cursor position in visited files.
+(use-package saveplace
+  :ensure nil
+  :custom
+  (save-place-file (locate-user-emacs-file "places"))
+  :init
+  (save-place-mode 1))
 
-;; comments
+;; Keep backups tidy; disable autosave and lockfiles.
+(setq backup-directory-alist
+      `(("." . ,(expand-file-name "backups" user-emacs-directory)))
+      auto-save-default nil
+      create-lockfiles nil)
+
+;; Performance with long/minified lines (built-in since Emacs 27).
+(use-package so-long
+  :ensure nil
+  :init
+  (global-so-long-mode 1))
+
+;; Speed up rendering of long lines without disabling bidi completely.
+(setq-default bidi-paragraph-direction 'left-to-right)
+(setq bidi-inhibit-bpa t)
+
+;;;; Personal commands & keybindings
+
 (defun toggle-comment-on-line ()
-  "comment or uncomment current line"
+  "Comment or uncomment the current line."
   (interactive)
   (comment-or-uncomment-region (line-beginning-position) (line-end-position)))
-;(global-set-key (kbd "C-;") 'toggle-comment-on-line)
 
-;; use 2 spaces for tabs
 (defun die-tabs ()
+  "Convert tabs in the current buffer to 2-space indentation."
   (interactive)
-  (set-variable 'tab-width 2)
-  (mark-whole-buffer)
-  (untabify (region-beginning) (region-end))
-  (keyboard-quit))
+  (setq-local tab-width 2)
+  (untabify (point-min) (point-max)))
 
-;; fix weird os x kill error
-(defun ns-get-pasteboard ()
-  "Returns the value of the pasteboard, or nil for unsupported formats."
-  (condition-case nil
-      (ns-get-selection-internal 'CLIPBOARD)
-    (quit nil)))
-
-(setq electric-indent-mode nil)
-
- ;; Mike's stuff ;;
-
-(setq scroll-step 1)
-(column-number-mode t)
-(setq hscroll-step 1)
-(setq scroll-conservatively 50)
-(fringe-mode 1)
-(setq sentence-end-double-space nil)
-
-
- ;;;;;;;;;; Key re-mappings ;;;;;;;;;;;;;;;;;
-
-
-(global-set-key (kbd "C-<return>") 'newline)
-
-(global-set-key (kbd "C-x C-j") 'gdb-many-windows)
-
-(defalias 'gf 'grep-find)
-
-(global-set-key (kbd "C-<tab>") `semantic-symref-symbol)
-
-(define-key global-map "\C-k" 'kill-complete-line)
-(global-set-key (kbd "C-;") 'kill-line)
-;;(define-key global-map "\C-h" 'backward-delete-char)
 (defun kill-complete-line ()
   "Kill the entire current line."
   (interactive)
   (beginning-of-line)
   (kill-line))
 
-
+(autoload 'gdb-many-windows "gdb-mi" "Toggle GDB many-windows layout." t)
+(global-set-key (kbd "C-<return>") #'newline)
+(global-set-key (kbd "C-x C-j") #'gdb-many-windows)
+(global-set-key (kbd "C-<tab>") #'xref-find-references)
+(global-set-key (kbd "C-k") #'kill-complete-line)
+(global-set-key (kbd "C-;") #'kill-line)
 
 (setq outline-minor-mode-prefix "\C-o")
 
-;; Avy
-(global-set-key (kbd "C-:") 'avy-goto-char)
-(global-set-key (kbd "C-\"") 'avy-goto-char-2)
-(global-set-key (kbd "M-g f") 'avy-goto-line)
-(avy-setup-default)
+;; Grep shortcut.
+(defalias 'gf #'grep-find)
+(setq grep-find-command
+      "find . ! -name \"cscope.out\" ! -name \"*~\" ! -name \"^.#\" -type f -print0 | xargs -0 grep -niIH -e ")
 
-; 'Universal' (x.org) clipboard
-(setq x-select-enable-clipboard t)
-;;;;;;;;;;;;; End key remappings ;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;;;;;;;;;;;;;; Indentation setup ;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;Set tabs to display as 4 spaces:
-(setq-default tab-width 4)
-
-(setq-default bidi-display-reordering nil)
-
-(when (require 'so-long nil :noerror)
-  (so-long-enable))
-
-(when (require 'so-long nil :noerror)
-  (mapc (apply-partially 'add-to-list 'so-long-minor-modes)
-        '(hl-sexp-mode diff-hl-mode diff-hl-amend-mode diff-hl-flydiff-mode
-                       idle-highlight-mode rainbow-delimiters-mode grep-mode))
-  (so-long-enable))
-
-(global-set-key (kbd "TAB") #'company-indent-or-complete-common)
+(provide 'editing)
+;;; editing.el ends here

@@ -1,22 +1,37 @@
-;; javascript / html
-(add-to-list 'auto-mode-alist '("\\.js$" . js-mode))
-(add-hook 'js-mode-hook 'subword-mode)
-(add-hook 'html-mode-hook 'subword-mode)
-(setq js-indent-level 2)
-(eval-after-load "sgml-mode"
-  '(progn
-     (require 'tagedit)
-     (tagedit-add-paredit-like-keybindings)
-     (add-hook 'html-mode-hook (lambda () (tagedit-mode 1)))))
+;;; setup-js.el --- JavaScript, TypeScript, and HTML configuration -*- lexical-binding: t; -*-
 
+;;; Commentary:
+;; Built-in JS/HTML modes plus TypeScript support with Eglot when
+;; `typescript-language-server' is installed.
 
-;; coffeescript
-(add-to-list 'auto-mode-alist '("\\.coffee.erb$" . coffee-mode))
-(add-hook 'coffee-mode-hook 'subword-mode)
-(add-hook 'coffee-mode-hook 'highlight-indentation-current-column-mode)
-(add-hook 'coffee-mode-hook
-          (defun coffee-mode-newline-and-indent ()
-            (define-key coffee-mode-map "\C-j" 'coffee-newline-and-indent)
-            (setq coffee-cleanup-whitespace nil)))
-(custom-set-variables
- '(coffee-tab-width 2))
+;;; Code:
+
+(require 'lsp)
+
+(defun my/js-ts-setup ()
+  "Configure subword movement and Eglot for JavaScript/TypeScript buffers."
+  (subword-mode 1)
+  (my/eglot-ensure-when '("typescript-language-server")))
+
+(use-package js
+  :ensure nil
+  :custom
+  (js-indent-level 2)
+  :hook ((js-mode . my/js-ts-setup)
+         (js-ts-mode . my/js-ts-setup)))
+
+(use-package typescript-mode
+  :mode "\\.tsx?\\'"
+  :custom
+  (typescript-indent-level 2)
+  :hook ((typescript-mode . my/js-ts-setup)))
+
+;; Also support built-in tree-sitter TypeScript modes if grammars are installed.
+(add-hook 'typescript-ts-mode-hook #'my/js-ts-setup)
+(add-hook 'tsx-ts-mode-hook #'my/js-ts-setup)
+
+(add-hook 'html-mode-hook #'subword-mode)
+(add-hook 'mhtml-mode-hook #'subword-mode)
+
+(provide 'setup-js)
+;;; setup-js.el ends here

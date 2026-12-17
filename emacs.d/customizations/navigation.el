@@ -1,59 +1,71 @@
-;; These customizations make it easier for you to navigate files,
-;; switch buffers, and choose options from the minibuffer.
+;;; navigation.el --- Minibuffer completion, projects, and jumping -*- lexical-binding: t; -*-
 
+;;; Commentary:
+;; Modern minibuffer stack (Vertico + Orderless + Marginalia) alongside
+;; built-in `project.el', `recentf', `savehist', `avy', and `magit'.
 
-;; "When several buffers visit identically-named files,
-;; Emacs must give the buffers distinct names. The usual method
-;; for making buffer names unique adds ‘<2>’, ‘<3>’, etc. to the end
-;; of the buffer names (all but one of them).
-;; The forward naming method includes part of the file's directory
-;; name at the beginning of the buffer name
-;; https://www.gnu.org/software/emacs/manual/html_node/emacs/Uniquify.html
-(require 'uniquify)
-(setq uniquify-buffer-name-style 'forward)
+;;; Code:
 
-;; Turn on recent file mode so that you can more easily switch to
-;; recently edited files when you first start emacs
-(setq recentf-save-file (concat user-emacs-directory ".recentf"))
-(require 'recentf)
-(recentf-mode 1)
-(setq recentf-max-menu-items 40)
+;; Distinct buffer names using leading directory segments.
+(use-package uniquify
+  :ensure nil
+  :custom
+  (uniquify-buffer-name-style 'forward))
 
+;; Track recently visited files.
+(use-package recentf
+  :ensure nil
+  :custom
+  (recentf-save-file (locate-user-emacs-file ".recentf"))
+  (recentf-max-menu-items 40)
+  (recentf-max-saved-items 100)
+  :config
+  (recentf-mode 1))
 
-;; ido-mode allows you to more easily navigate choices. For example,
-;; when you want to switch buffers, ido presents you with a list
-;; of buffers in the the mini-buffer. As you start to type a buffer's
-;; name, ido will narrow down the list of buffers to match the text
-;; you've typed in
-;; http://www.emacswiki.org/emacs/InteractivelyDoThings
-(ido-mode t)
+;; Persist minibuffer & M-x command history across sessions.
+(use-package savehist
+  :ensure nil
+  :config
+  (savehist-mode 1))
 
-;; This allows partial matches, e.g. "tl" will match "Tyrion Lannister"
-(setq ido-enable-flex-matching t)
+;; Vertical minibuffer completion UI.
+(use-package vertico
+  :custom
+  (vertico-cycle t)
+  :init
+  (vertico-mode 1))
 
-;; Turn this behavior off because it's annoying
-(setq ido-use-filename-at-point nil)
+;; Flexible space-separated fuzzy/regexp matching everywhere.
+(use-package orderless
+  :custom
+  (completion-styles '(orderless basic))
+  (completion-category-defaults nil)
+  (completion-category-overrides '((file (styles partial-completion)))))
 
-;; Don't try to match file across all "work" directories; only match files
-;; in the current directory displayed in the minibuffer
-(setq ido-auto-merge-work-directories-length -1)
+;; Rich annotations in minibuffer candidates (docstrings, permissions, etc.).
+(use-package marginalia
+  :init
+  (marginalia-mode 1))
 
-;; Includes buffer names of recently open files, even if they're not
-;; open now
-(setq ido-use-virtual-buffers t)
+;; Built-in project navigation (C-x p ...).
+(use-package project
+  :ensure nil)
 
-;; This enables ido in all contexts where it could be useful, not just
-;; for selecting buffer and file names
-(ido-ubiquitous-mode 1)
+;; Fast in-buffer jumping.
+(use-package avy
+  :bind (("C-:" . avy-goto-char)
+         ("C-\"" . avy-goto-char-2)
+         ("M-g f" . avy-goto-line))
+  :config
+  (avy-setup-default))
 
+;; Git interface.
+(use-package magit
+  :bind (("C-x g" . magit-status)))
 
+;; CSV editing.
+(use-package csv-mode
+  :mode "\\.csv\\'")
 
-;; Enhances M-x to allow easier execution of commands. Provides
-;; a filterable list of possible commands in the minibuffer
-;; http://www.emacswiki.org/emacs/Smex
-(setq smex-save-file (concat user-emacs-directory ".smex-items"))
-(smex-initialize)
-(global-set-key (kbd "M-x") 'smex)
-
-;; projectile everywhere!
-(projectile-global-mode)
+(provide 'navigation)
+;;; navigation.el ends here

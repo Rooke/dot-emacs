@@ -1,21 +1,19 @@
-(require 'rust-mode)
-(require 'company-racer)
+;;; setup-rust.el --- Rust configuration -*- lexical-binding: t; -*-
 
-(setq company-racer-executable "~/.cargo/bin/racer")
+;;; Commentary:
+;; `rust-mode' (which includes Cargo commands) plus Eglot (`rust-analyzer').
 
-(add-hook 'rust-mode-hook 'cargo-minor-mode)
+;;; Code:
 
-(add-hook 'rust-mode-hook #'racer-mode)
-(add-hook 'rust-mode-hook #'company-mode)
+(require 'lsp)
 
-(add-hook 'racer-mode-hook #'eldoc-mode)
-(add-hook 'racer-mode-hook #'company-mode)
+(defun my/rust-mode-setup ()
+  "Enable Eglot when `rust-analyzer' is installed."
+  (my/eglot-ensure-when '("rust-analyzer")))
 
+(use-package rust-mode
+  :hook ((rust-mode . my/rust-mode-setup)
+         (rust-ts-mode . my/rust-mode-setup)))
 
-(define-key rust-mode-map (kbd "TAB") #'company-indent-or-complete-common)
-(setq company-tooltip-align-annotations t)
-
-(with-eval-after-load 'company
-  (add-to-list 'company-backends 'company-racer))
-
-(add-hook 'flycheck-mode-hook #'flycheck-rust-setup)
+(provide 'setup-rust)
+;;; setup-rust.el ends here

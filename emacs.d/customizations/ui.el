@@ -1,71 +1,54 @@
-;; These customizations change the way emacs looks and disable/enable
-;; some user interface elements. Some useful customizations are
-;; commented out, and begin with the line "CUSTOMIZE". These are more
-;; a matter of preference and may require some fiddling to match your
-;; preferences
+;;; ui.el --- Visual appearance and OS interaction -*- lexical-binding: t; -*-
 
-;; Turn off the menu and tool bar at the top of each frame because it's distracting
-(tool-bar-mode -1)
-(menu-bar-mode -1)
+;;; Commentary:
+;; Theme, font, chrome, cursor, and clipboard settings.
 
-;; Truncate long lines
-(set-default 'truncate-lines t)
+;;; Code:
 
-;; Do not show line numbers
-;(global-linum-mode)
+;; Go straight to *scratch* and accept y/n for yes/no prompts.
+(setq inhibit-startup-message t
+      use-short-answers t)
 
-(when (fboundp 'tool-bar-mode)
-  (tool-bar-mode -1))
+;; Ensure chrome stays off (also set early in early-init.el for GUI frames).
+(when (fboundp 'tool-bar-mode) (tool-bar-mode -1))
+(when (fboundp 'menu-bar-mode) (menu-bar-mode -1))
+(when (fboundp 'scroll-bar-mode) (scroll-bar-mode -1))
 
-;; Don't show native OS scroll bars for buffers because they're redundant
-(when (fboundp 'scroll-bar-mode)
-  (scroll-bar-mode -1))
+;; Truncate long lines instead of wrapping.
+(setq-default truncate-lines t)
 
-;; Color Themes
-;; Read http://batsov.com/articles/2012/02/19/color-theming-in-emacs-reloaded/
-;; for a great explanation of emacs color themes.
-;; https://www.gnu.org/software/emacs/manual/html_node/emacs/Custom-Themes.html
-;; for a more technical explanation.
-(add-to-list 'custom-theme-load-path "~/.emacs.d/themes")
-(add-to-list 'load-path "~/.emacs.d/themes")
-(load-theme 'tomorrow-night-bright t)
+;; Visual indicators.
+(blink-cursor-mode -1)
+(column-number-mode 1)
+(global-hl-line-mode 1)
+(show-paren-mode 1)
+(when (fboundp 'fringe-mode)
+  (fringe-mode 1))
 
-;; increase font size for better readability
-(set-face-attribute 'default nil :height 140)
+;; Full path in frame title bar and silent bell.
+(setq-default frame-title-format "%b (%f)")
+(setq ring-bell-function #'ignore)
 
-;; Uncomment the lines below by removing semicolons and play with the
-;; values in order to set the width (in characters wide) and height
-;; (in lines high) Emacs will have whenever you start it
-;; (setq initial-frame-alist '((top . 0) (left . 0) (width . 177) (height . 53)))
+;; Avoid macOS font panel shortcut if ever run on macOS.
+(global-unset-key (kbd "s-t"))
 
-;; These settings relate to how emacs interacts with your operating system
-(setq ;; makes killing/yanking interact with the clipboard
-      x-select-enable-clipboard t
-
-      ;; I'm actually not sure what this does but it's recommended?
-      x-select-enable-primary t
-
-      ;; Save clipboard strings into kill ring before replacing them.
-      ;; When one selects something in another program to paste it into Emacs,
-      ;; but kills something in Emacs before actually pasting it,
-      ;; this selection is gone unless this variable is non-nil
+;; Clipboard, selection, and help behavior.
+(setq select-enable-clipboard t
+      select-enable-primary t
       save-interprogram-paste-before-kill t
-
-      ;; Shows all options when running apropos. For more info,
-      ;; https://www.gnu.org/software/emacs/manual/html_node/emacs/Apropos.html
       apropos-do-all t
-
-      ;; Mouse yank commands yank at point instead of at click.
       mouse-yank-at-point t)
 
-;; No cursor blinking, it's distracting
-(blink-cursor-mode 0)
+;; Color theme: maintained Tomorrow Night Bright (#000000 background) with full
+;; face support for Vertico, Corfu, Orderless, Eglot, and Magit.
+(use-package color-theme-sanityinc-tomorrow
+  :config
+  (load-theme 'sanityinc-tomorrow-bright t))
 
-;; full path in title bar
-(setq-default frame-title-format "%b (%f)")
+;; Default font (matches previous custom-set-faces preference).
+(set-face-attribute 'default nil
+                    :family "CaskaydiaMono Nerd Font Mono"
+                    :height 200)
 
-;; don't pop up font menu
-(global-set-key (kbd "s-t") '(lambda () (interactive)))
-
-;; no bell
-(setq ring-bell-function 'ignore)
+(provide 'ui)
+;;; ui.el ends here
